@@ -104,9 +104,9 @@ function slice(notes,start,span){
  return out;
 }
 const noteKey=ns=>ns.map(n=>n.t+','+n.d+','+n.p).join('|');
-const dot=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
+
 const diff=(a,b)=>a.map((x,i)=>x-b[i]);
-const sig=x=>1/(1+Math.exp(-x));
+
 function makeScale(root,mode){
  let classes=(mode==='major'?[0,2,4,5,7,9,11]:[0,2,3,5,7,8,10]).map(x=>mod(x+root,12));
  let scale=Array.from({length:176},(_,i)=>i-24).filter(x=>classes.includes(mod(x,12)));
@@ -202,7 +202,19 @@ function analyze(line,A,src,bar,L,spec){
  const sep=spacing/Math.max(overlap,1);
  const quality=1-1.08*chafe-.33*leap-.28*cross/count-.15*Math.abs(area/L-.84)-.24*Math.max(0,.48-overlap/L)-.015*Math.max(0,sep-23)-.14*Math.max(0,change-.72);
  const row=dense<2.9?0:dense<=4.9?1:2,col=change<.35?0:change<.73?1:2;
- const x=[change,dense/(dense+4),area/L,attacks/count,Math.min(1,sep/24),chafe,Math.min(1,turns/(5*count)),spec.entry*2,Math.log2(spec.speed),spec.shift/4,...[0,1,2].map(i=>+(spec.shape===i)),...[0,1,2].map(i=>+(spec.pulse===i))];
+ // Only sounding features. Equal realizations must not be rewarded differently
+ // merely because one generator called a phrase an inversion.
+ const moving = line.slice(1).map((n, i) => n.p - line[i].p).filter(d => d !== 0);
+ const up = moving.filter(d => d > 0).length;
+ const x = [
+   change, dense/(dense+4), area/L, Math.min(1,attacks/count),
+   Math.min(1,sep/24), chafe, Math.min(1,turns/(5*count)),
+   Math.min(1,line[0].t/bar), overlap/L, Math.min(1,cross/count),
+   moving.length ? (2*up/moving.length - 1) : 0,
+   (line.at(-1).p - line[0].p)/24,
+   line.reduce((s,n)=>s+n.p*n.d,0)/area/24 - 2.5,
+   Math.min(1,leap), Math.min(1,line.at(-1).d/bar)
+ ];
  return {quality,x,cell:3*row+col,change,dense};
 }
 function buildPool(A,B,bar,L,root,mode,locks){
@@ -219,16 +231,4 @@ function buildPool(A,B,bar,L,root,mode,locks){
   all.push({spec,notes,id,...analyze(notes,A,B,bar,L,spec)});
  }
  return {tested,all};
-}
-function fitPreferences(history,n){
- // L2-regularized Bradley–Terry model. Refit after each comparison for exact undo.
- const w=new Array(n).fill(0);
- if(!history.length)return w;
- for(let k=0;k<32;k++){
-  let g=w.map(v=>-v*.85);
-  for(const {delta} of history){let e=sig(-dot(w,delta));for(let i=0;i<n;i++)g[i]+=e*delta[i]}
-  const step=1/(1+.25*history.reduce((z,h)=>z+dot(h.delta,h.delta),0));
-  for(let i=0;i<n;i++)w[i]+=step*g[i];
- }
- return w;
 }

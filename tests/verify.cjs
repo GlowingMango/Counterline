@@ -5,8 +5,8 @@ new vm.Script(code);
 let env={value:"1"};
 let document={getElementById:id=>env};
 eval(code.replace('buildUI();demo();','')+`
-let output={};
-let origRender=render;
+
+
 render=function(){for(let t of pair){seen.add(t.id);if(!loaded.includes(t.cell))loaded.push(t.cell)}};
 msg=()=>{};updateSaved=()=>{};
 bar=Q*4;bars=4;L=bars*bar;key=2;mode='major';A=demos[0].notes;B=demos[1].notes;meter="4/4";
@@ -29,17 +29,14 @@ function midiQA(){
 midiQA();
 let prev=pair.slice();
 console.log('Original pair',pair.map(describe));
-let wider=ranking(original).filter(t=>t.cell===7&&t.spec.entry===0&&t.spec.shape===0);
-console.log('explore',wider.slice(0,3).map(t=>[describe(t),t.notes.map(n=>n.p),t.quality]));
-output.lead=A;output.first=pair[0].notes;output.second=pair[1].notes;
 saveTake(1);
 vote(0);let topA=pair[1].id;assert(choices.length===1);
 back();assert.equal(choices.length,0);assert.equal(pair[1].id,prev[1].id);
-vote(1);assert.equal(pair[0].id,prev[1].id);console.log('Different candidate after different vote',topA!==pair[1].id);
+vote(1);assert.equal(pair[0].id,prev[1].id);assert.notEqual(topA,pair[1].id);
 back();pin(0,0);pin(0,3);
 for(let t of pool)for(let [k,v] of locks)assert.equal(noteKey(slice(t.notes,k*bar,bar)),noteKey(v));
-console.log('Fixed bars 1 and 4',pool.length,describe(pair[1]),pair[1].notes.map(n=>n.p));
-output.third=pair[1].notes;
+assert.equal(pool.length,620);
+
 for(let i=0;i<30;i++){vote(i%3-1);assert(pair[0].id!==pair[1].id)}
 assert.equal(choices.length,20);
 for(let j=0;j<30;j++)back();

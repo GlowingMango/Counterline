@@ -29,6 +29,7 @@ async function loadFile(i,f){
  }catch(e){warn('MIDI import failed. '+e.message)}
 }
 function buildUI(){
+ attachFiles();
  names.forEach((n,k)=>option($('tonic'),n,k));
  for(let i=0;i<2;i++){
   let box=document.createElement('div');box.className='source';
@@ -43,7 +44,7 @@ function buildUI(){
   $('play'+i).onclick=$('roll'+i).onclick=()=>listenTo([i]);
   $('star'+i).onclick=()=>saveTake(i);$('duet'+i).onclick=()=>exportMidi(i,true);$('line'+i).onclick=()=>exportMidi(i,false);
  }
- for(let id of ['start0','start1','shift0','shift1','bars','tonic','mode','meter'])$(id).oninput=markPending;
+ for(let id of ['start0','start1','shift0','shift1','bars','tonic','mode','meter','intent'])$(id).oninput=markPending;
  $('compare').onclick=()=>listenTo([0,1]);$('stop').onclick=silence;
  $('listen').onchange=silence;$('tempo').onchange=()=>{silence();$('tempo').value=tempo();summary()};
  $('strategy').onchange=()=>msg('The next suggestion will use '+$('strategy').selectedOptions[0].text.toLowerCase()+'.');
@@ -51,7 +52,7 @@ function buildUI(){
  $('voteA').onclick=()=>vote(0);$('voteB').onclick=()=>vote(1);$('pass').onclick=()=>vote(-1);$('undo').onclick=back;
  $('guide').onclick=()=>$('how').showModal();$('closeGuide').onclick=()=>$('how').close();
  $('session').onclick=$('session2').onclick=exportStudy;
- $('clearPins').onclick=()=>{remember();locks=new Map();rebuild(pair[0]);render('All bars are free.')};
+ $('clearPins').onclick=()=>{remember();record('unlock-all');locks=new Map();rebuild(pair[0]);render('All bars are free.')};
  $('orig').onclick=()=>recall(original);
  window.addEventListener('keydown',ev=>{
   if($('how').open||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat||['INPUT','SELECT','TEXTAREA'].includes(ev.target.tagName))return;
@@ -65,7 +66,7 @@ function buildUI(){
 function demo(){
  sources=demos.map(d=>({title:d.title,tracks:[{name:d.title,notes:d.notes}],meter:'4/4',bpm:104}));
  for(let i=0;i<2;i++){sourceUI(i,sources[i]);$('start'+i).value=1;$('shift'+i).value=0}
- $('meter').value='4/4';$('bars').value=4;$('tempo').value=104;$('tonic').value=2;$('mode').value='major';$('strategy').value=1;$('listen').value='duet';start();
+ $('intent').value='duet';$('meter').value='4/4';$('bars').value=4;$('tempo').value=104;$('tonic').value=2;$('mode').value='major';$('strategy').value=1;$('listen').value='duet';start();
 }
 function tempo(){return bound(Math.round(+$('tempo').value||104),35,240)}
 function start(){
@@ -84,7 +85,7 @@ function start(){
    return notes;
   });
   silence();[A,B]=parts;bar=b;L=l;meter=m;bars=l/b;key=+$('tonic').value;mode=$('mode').value;partInfo=info;
-  locks=new Map();choices=[];stash=[];undo=[];seen=new Set();round=0;loaded=[];
+  intent=$('intent').value;events=[];locks=new Map();choices=[];stash=[];undo=[];seen=new Set();round=0;loaded=[];
   const set=buildPool(A,B,bar,L,key,mode,locks);
   pool=set.all;tested=set.tested;original=pool[0];
   pair=[original,null];seen.add(original.id);pair[1]=next(original)||original;
@@ -94,6 +95,7 @@ function start(){
  }catch(e){warn(e.message)}
 }
 function describe(take){
+ if(take.authored)return 'Your MIDI edit'+(take.locked?.length?' · locked bars applied':'');
  if(take.id===original.id)return 'Original pairing';
  const s=take.spec;
  let a=[];
@@ -107,15 +109,7 @@ function describe(take){
  return a.join(' · ')||'Original with edits';
 }
 function ranking(base){
- let w=fitPreferences(choices,pool[0].x.length),strat=+$('strategy').value;
- const fresh=new Set(loaded);
- const scored=pool.map(c=>{
-  const d=base?Math.sqrt(dot(diff(c.x,base.x),diff(c.x,base.x))):0;
-  const mode=[-.34*d,.032*Math.min(3,d),.21*d][strat];
-  const score=3*c.quality+dot(w,c.x)*.83+mode+(!fresh.has(c.cell)?[0,.28,.59][strat]:0);
-  return {c,score};
- });
- return scored.sort((a,b)=>b.score-a.score).map(e=>e.c);
+ return suggest(pool,base,choices,loaded,+$('strategy').value);
 }
 function next(base,cell=-1,except=null){
  const seq=ranking(base).filter(c=>(cell<0||c.cell===cell)&&c.id!==base?.id&&c.id!==except?.id);
@@ -132,17 +126,19 @@ function newPool(){
 }
 function rebuild(base){
  newPool();
- if(!pool.length){back();msg('These locks leave no notes in the search. Release a bar.');return}
+ if(!pool.length){back();msg('These locks leave no notes in the search. Release a bar.');return false}
  let fixed=overlayLocked(base.notes,locks,bar,L),id=noteKey(fixed);
- pair[0]=pool.find(x=>x.id===id)||{spec:base.spec,notes:fixed,id,...analyze(fixed,A,B,bar,L,base.spec),locked:[...locks.keys()]};
- pair[1]=next(pair[0])||pair[0];
+ pair[0]=pool.find(x=>x.id===id)||{spec:base.spec,authored:base.authored,notes:fixed,id,...analyze(fixed,A,B,bar,L,base.spec),locked:[...locks.keys()]};
+ pair[1]=next(pair[0])||pair[0];return true;
 }
 function back(){
  let s=undo.pop();if(!s)return;
+ record('undo',{activePicks:s.num,restored:s.pair.map(t=>t.id)});
  pair=s.pair;locks=s.locks;choices.length=s.num;round=s.round;loaded=s.loaded;seen=s.seen;newPool();render('Previous comparison restored.');
 }
 function vote(i){
  remember();
+ record(i===-1?'skip':'prefer',{side:i});
  if(i===-1){
   let ns=next(null,-1,pair[0])||pair[0];
   if(ns.id===pair[1].id&&pool.length>2)ns=next(pair[0],-1,pair[1])||ns;
@@ -160,18 +156,21 @@ function pin(i,b){
  let take=pair[i],slug=noteKey(slice(take.notes,b*bar,bar));
  if(locks.has(b)&&noteKey(locks.get(b))===slug)locks.delete(b);
  else locks.set(b,slice(take.notes,b*bar,bar));
- rebuild(take);
+ record(locks.has(b)?'lock':'unlock',{bar:b+1,side:i});
+ if(!rebuild(take))return;
  render('Bar '+(b+1)+(locks.has(b)?' locked in both takes.':' released.'));
 }
 function recall(take){
  if(!locks.size&&take.id===pair[1].id){msg('That take is already B.');return}
  remember();
+ record('recall',{take:take.id});
  if(locks.size){locks=new Map();newPool()}
  let a=pair[0].id===take.id?pair[1]:pair[0];
  pair=[a.id===take.id?next(take)||take:a,take];render('Loaded in B. All bars are free.');
 }
 function saveTake(i){
  let t=pair[i],j=stash.findIndex(x=>x.id===t.id);
+ record(j<0?'save':'remove',{take:t.id});
  if(j<0)stash.push(t);else stash.splice(j,1);
  updateSaved();msg(j<0?'Take saved in this tab. Export MIDI or the study to keep it.':'Removed from saved takes.');
 }
@@ -180,7 +179,7 @@ function updateSaved(){
  if(!stash.length)wrap.innerHTML='<p class="hint">Save an entrance, a countermelody or an ending before trying a new direction.</p>';
  stash.forEach((t,k)=>{
   let row=document.createElement('div');row.className='row';let b=button((k+1)+'  '+describe(t),()=>recall(t),'cut small');b.title=describe(t);
-  row.append(b,button('MIDI',()=>exportTake(t,true,'take-'+(k+1))),button('×',()=>{stash.splice(k,1);updateSaved()},'small plain'));wrap.append(row)
+  row.append(b,button('MIDI',()=>exportTake(t,true,'take-'+(k+1))),button('×',()=>{record('remove',{take:t.id});stash.splice(k,1);updateSaved()},'small plain'));wrap.append(row)
  });
  pair.forEach((t,i)=>{let flag=stash.some(u=>u.id===t.id);$('star'+i).classList.toggle('picked',flag);setText('star'+i,flag?'★ Saved':'☆ Save')});
 }
@@ -226,7 +225,7 @@ function render(note){
   const set=pool.filter(t=>t.cell===z),unseen=set.filter(t=>!seen.has(t.id)).length;
   let k=button(set.length||'–',()=>{
    let pick=next(pair[0],z,pair[1]);if(!pick){msg('This group is already on the screen.');return}
-   remember();pair[1]=pick;round++;render('B loaded from the grid. No preference recorded.');
+   remember();record('grid',{cell:z,take:pick.id});pair[1]=pick;round++;render('B loaded from the grid. No preference recorded.');
   });
   k.title=unseen+' unseen of '+set.length;k.disabled=!set.some(e=>pair.every(v=>e.id!==v.id));
   k.className=z===pair[1].cell?'here':unseen?'unheard':'';map.append(k);
@@ -239,12 +238,8 @@ function download(data,type,name){
  a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)
 }
 function exportTake(t,duet,suffix){
+ record('midi-export-request',{take:t.id,duet});
  let parts=duet?[{title:'Fixed lead',notes:A}]:[];parts.push({title:'Second line',notes:t.notes});
  download(midiBytes(parts,tempo(),meter,L),'audio/midi','Counterline_'+suffix+(duet?'_duet':'_line')+'.mid');
 }
 function exportMidi(i,duet){exportTake(pair[i],duet,'round'+(round+1)+'_'+labels[i])}
-function exportStudy(){
- const describeTake=t=>({label:describe(t),transformation:t.spec,lockedBars:t.locked?.map(b=>b+1)||[],notes:t.notes});
- let log={version:1,ppq:Q,meter,bars,bpm:tempo(),tonic:names[key],mode,sourceInfo:partInfo,lead:A,source:B,current:pair.map(describeTake),saved:stash.map(describeTake),comparisonEncoding:'Each note is start tick, duration in ticks, MIDI pitch. Separate notes with a pipe. Source and take notes use t, d, p and v for start, duration, pitch and velocity.',comparisons:choices.map(({winner,other})=>({winner,other}))};
- download(JSON.stringify(log,null,2),'application/json','Counterline_study.json');
-}

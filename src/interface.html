@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Counterline · MIDI phrase explorer</title>
+<title>Counterline · 0.2</title>
 <style>
 :root{--paper:#f6f5ef;--white:#fffefa;--ink:#172e32;--secondary:#53686a;--line:#d4dcd7;--jade:#08655f;--copper:#a6431b;--mint:#e2f0eb;--peach:#fcf0e9}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}main,header{max-width:1190px;margin:auto;padding:0 24px}header,.spread,.row,.hgroup,.sub,.end,.barctrl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.spread{justify-content:space-between}header{padding-top:22px;padding-bottom:21px}.brand{display:flex;align-items:center;gap:12px}.logo{display:block;color:var(--jade)}h1,h2,h3,p{margin:0}h1{font:650 33px/1.1 Georgia,serif;letter-spacing:-1.4px}h2{font-size:19px;letter-spacing:-.45px}h3{font-size:16px}small,.muted,.sub{color:var(--secondary);font-size:13px}.caps,.axis{font-size:10.5px;color:var(--secondary);font-weight:750;letter-spacing:1.3px;text-transform:uppercase}.caps{margin-bottom:4px}.sub{gap:16px;margin-right:auto;padding:0 4px}
@@ -14,8 +14,8 @@ input[type=number]{width:100%;padding:6px;cursor:text}select{width:100%;padding:
 </style></head><body>
 <header>
 <div class="brand"><svg class="logo" width="42" height="36" viewBox="0 0 42 36" aria-hidden="true"><path d="M1 16h10m2-6h8m2-6h7m2 7h9" fill="none" stroke="#08655f" stroke-width="5"/><path d="M1 24h8m2 7h11m2-7h7m2-5h8" fill="none" stroke="#ce5e2b" stroke-width="5"/></svg><h1>Counterline</h1></div>
-<div class="sub">MIDI phrase explorer</div>
-<div class="row"><button id="guide">How it works</button><button id="session">Export study</button></div></header>
+<div class="sub">MIDI phrase explorer · 0.2</div>
+<div class="row"><button id="guide">How it works</button><label class="btn">Open study<input id="openStudy" type="file" accept=".json,application/json" aria-label="Open study"></label><button id="session">Export study</button></div></header>
 <main>
 <div class="shell">
 <aside class="sidebar">
@@ -23,6 +23,8 @@ input[type=number]{width:100%;padding:6px;cursor:text}select{width:100%;padding:
 <div class="spread sources-title"><h2>Source phrases</h2><button id="reset" class="plain small">Reset demo</button></div>
 <div id="sources"></div>
 <div class="project">
+<label class="fld">Study context<select id="intent"><option value="duet">General duet</option><option value="congregation">Congregational singing</option><option value="instrumental">Instrumental feature</option></select></label>
+<p class="helptext" style="margin:4px 0 9px">Labels the study for future comparisons.</p>
 <div class="settings"><label>Tonic<select id="tonic"></select></label><label>Scale<select id="mode"><option value="major">Major</option><option value="minor">Natural minor</option></select></label>
 <label>Meter<select id="meter"><option>4/4</option><option>3/4</option><option>2/4</option><option>6/8</option><option>9/8</option><option>12/8</option><option>5/4</option><option>7/8</option></select></label>
 <label>Length<select id="bars"><option value="2">2 bars</option><option value="4" selected>4 bars</option><option value="8">8 bars</option></select></label>
@@ -41,6 +43,7 @@ input[type=number]{width:100%;padding:6px;cursor:text}select{width:100%;padding:
 <div id="cards" class="choices"></div>
 <div class="voting"><button id="voteA" class="pale">Prefer A</button><button id="voteB" class="pale">Prefer B</button><button id="pass" title="Replace both without scoring">Skip both</button><button id="undo">Undo</button></div>
 <div class="spread"><div class="helptext" id="status" aria-live="polite"></div><button id="clearPins" class="plain small" hidden>Unlock all bars</button></div>
+<div class="spread" style="margin-top:12px"><label class="btn pale">Compare my edit<input id="correction" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" aria-label="Load an edited MIDI line"></label><span class="helptext">Edit A’s Line MIDI in your DAW and load the result as B.</span></div>
 <div class="lab">
 <section class="box"><div class="spread"><h3>Explore by ear</h3><span id="pool" class="helptext"></span></div>
 <div class="map" id="map"></div><p class="helptext slim">Choose a cell to load a new B. Columns show distance from the source. Rows show note density.</p></section>
@@ -56,15 +59,17 @@ input[type=number]{width:100%;padding:6px;cursor:text}select{width:100%;padding:
 <li>Use <b>Play A then B</b> to compare two versions. The green lead stays fixed. Solo the orange line to hear its shape. Press 1 or 2 for a take, or space to stop.</li>
 <li><b>Prefer A</b> or <b>Prefer B</b> keeps that version in A and learns from the choice. <b>Skip both</b> replaces the pair without changing the preference model. Save good ideas before moving on.</li>
 <li>Lock numbered bars beneath either take to keep its second line in both choices. Click a locked number again to release it. Joins at the edges of a locked bar rearticulate any sustained notes. At least one bar must remain free.</li>
+<li>Use <b>Compare my edit</b> to load a single monophonic MIDI track as B while preserving locked bars. The imported clip begins at bar 1 and is cropped to the current window. Only a vote counts as a preference.</li>
 <li>Use the grid for a different direction. A corner may be empty. Counts are distinct note patterns. Loading a saved take or the original releases all bar locks.</li>
-<li><b>Duet MIDI</b> writes two tracks. <b>Line MIDI</b> writes the orange part alone. <b>Export study</b> saves the two source excerpts, decisions, current pair and saved takes as JSON for analysis or further coding. Download what you need before closing. There is no automatic storage or JSON import.</li>
+<li><b>Duet MIDI</b> writes two tracks. <b>Line MIDI</b> writes the orange part alone. <b>Export study</b> saves the two source excerpts, decisions, current pair and saved takes as JSON for analysis or further coding. Download what you need before closing. Use <b>Open study</b> to resume a v0.2 file. Opening a file, applying sources or resetting replaces the active study. Save first. No automatic storage.</li>
 </ol>
 <h3>Using your own phrases</h3>
 <p>Use type 0 or 1 MIDI files with one melody per track or channel. Select a track and the first bar, counting from 1. Set the meter, key and transposition manually. Matching the phrases' pickup positions first in your DAW helps. Above all, listen to the original pairing.</p>
 <p>The project uses one meter and tempo. It ignores pedal, controllers and tempo changes. Chords collapse to the highest simultaneous attack and overlapping notes are cut at the next onset. Short clips leave silence. A longer clip is cropped. The lead stays fixed after these steps.</p>
 <h3>What the search does</h3>
 <p>It scans combinations of entry, speed, scale steps, melodic shape, rhythm and ending. At double speed the excerpt repeats. At half speed it is cropped. Alternate bars can borrow the lead contour. “Lead rhythm” sets the source pitches on the lead's attacks. “Settle” targets a nearby third, sixth or octave against the lead, including unison.</p>
-<p>Within nine groups, long exposed clashes, crossings and large jumps cost more. A regularized paired preference model reorders suggestions after each comparison. Wide search favors contrasting examples. None of these heuristics knows your chords, instrumentation or intended style.</p>
+<p>Within nine groups, long exposed clashes, crossings and large jumps cost more. A Bayesian model estimates your preference and uncertainty within this study. Suggestions balance musical fit, learned preferences and the value of another comparison. Wide search favors contrasting examples. None of these heuristics knows your chords, instrumentation or intended style.</p>
+<p>Study files include excerpt notes, source filenames, candidate identities, locks, comparisons and edit history, including undone actions. The active comparison list excludes undone votes. The study context is recorded as metadata. It does not change the score. Changes to dynamics alone are ignored when comparing edits.</p>
 </dialog>
 <script>
 /*MODULES*/
