@@ -1,0 +1,12 @@
+{
+  "name": "counterline",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Explore a second melody against a fixed lead and take the result back into a DAW.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs && node tests/verify.cjs && node tests/ui_check.cjs"
+  }
+}
