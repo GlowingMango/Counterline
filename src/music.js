@@ -213,9 +213,36 @@ function analyze(line,A,src,bar,L,spec){
    moving.length ? (2*up/moving.length - 1) : 0,
    (line.at(-1).p - line[0].p)/24,
    line.reduce((s,n)=>s+n.p*n.d,0)/area/24 - 2.5,
-   Math.min(1,leap), Math.min(1,line.at(-1).d/bar)
+   Math.min(1,leap), Math.min(1,line.at(-1).d/bar),
+   ...relation(line,A,bar)
  ];
  return {quality,x,cell:3*row+col,change,dense};
+}
+// Relational features (v0.3): how the second line behaves *against the lead*, from arranging corrections.
+// hang   - share of lead pitch moves that arrive while the second line holds a note already a beat old.
+// follow - mean agreement of direction at lead moves: +1 similar motion, -1 contrary, 0 oblique.
+// late   - share of second-line attacks that land off the beat while the lead sustains (a change "between syllables").
+// fast   - share of second-line notes shorter than an eighth note (playing cost, not a judgement).
+function relation(line,A,bar){
+ const tol=Q/24, at=t=>line.find(n=>n.t<=t&&t<n.t+n.d), attack=t=>line.some(n=>Math.abs(n.t-t)<tol);
+ const moves=[];
+ for(let i=1;i<A.length;i++)if(A[i].p!==A[i-1].p)moves.push({t:A[i].t,dir:Math.sign(A[i].p-A[i-1].p)});
+ let hang=0,follow=0;
+ for(const {t,dir} of moves){
+  const n=at(t);
+  if(n&&!attack(t)&&t-n.t>=Q)hang++;
+  // Net motion of the second line from just before the move to a beat after it.
+  const before=at(t-tol)??at(t), after=at(t+Q-tol)??at(t);
+  if(before&&after)follow+=dir*Math.sign(after.p-before.p);
+ }
+ let late=0;
+ for(const n of line){
+  if(n.t%Q===0||A.some(m=>Math.abs(m.t-n.t)<tol))continue;
+  const m=A.find(m=>m.t<n.t&&n.t<m.t+m.d);
+  if(m&&n.t-m.t>=Q/2)late++;
+ }
+ const k=Math.max(1,moves.length);
+ return [hang/k, follow/k, late/line.length, line.filter(n=>n.d<Q/2).length/line.length];
 }
 function buildPool(A,B,bar,L,root,mode,locks){
  let convert=makeScale(root,mode),used=new Set(),all=[],tested=0;

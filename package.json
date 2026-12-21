@@ -7,6 +7,6 @@
   "engines": { "node": ">=20" },
   "scripts": {
     "build": "node tools/build.mjs",
-    "test": "node tools/build.mjs && node --test tests/preferences.test.js && node tests/verify.cjs && node tests/ui_check.cjs"
+    "test": "node tools/build.mjs && node --test tests/preferences.test.js && node tests/verify.cjs && node tests/ui_check.cjs && node tests/relational.test.cjs"
   }
 }

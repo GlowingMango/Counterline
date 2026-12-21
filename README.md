@@ -29,6 +29,7 @@ Use **Line MIDI** on A. Edit that line on its own in the piano roll. Export a on
 - The source importer retains the highest simultaneous attack and trims overlapping notes. The correction importer expects one monophonic, non-drum track. Playback uses a small synthesizer. MIDI exports contain notes and velocity, without pedal, pitch bend or program changes.
 - The app treats note onset, duration and pitch as identity. Audition dynamics changes in your DAW. Bar locks can rearticulate notes at their edges.
 - Timing gets rounded to 480 ticks per quarter. Tempo and meter changes are ignored. Check imported phrases against your source before making decisions.
+- The preference model is `laplace-duet-2`: 15 absolute features plus 4 relational ones (hang, follow, late, fast; see the model notes). Studies from `laplace-duet-1` still open; their votes are refitted.
 - The project context labels the session. Each study trains its own preferences. There is no cross-project learning, server, telemetry or automatic saving. Version 0.1 exports lack the data needed to restore this search.
 - **Open study**, **Apply sources** and **Reset demo** replace the current study. Export first. Study files include note data, filenames, revisions and prior decisions, including undone actions. Keep personal material outside Git.
 

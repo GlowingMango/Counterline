@@ -1,5 +1,7 @@
 // Session boundary. File reads are user-initiated and never leave the tab.
-const MODEL = "laplace-duet-1";
+const MODEL = "laplace-duet-2";
+// Features are recomputed from notes on load, so v0.2 studies written under the 15-feature model still open.
+const MODELS_READ = ["laplace-duet-1", MODEL];
 let intent = "duet", events = [];
 const lockNumbers = () => [...locks.keys()].map(i => i+1).sort((a,b)=>a-b);
 const eventContext = () => ({
@@ -40,7 +42,7 @@ function checkedNotes(list, span, limit=360) {
 }
 function readStudy(s) {
   const check=(value,message='Invalid study data.')=>{if(!value) throw Error(message)};
-  check(s.version===2 && s.model===MODEL && s.ppq===Q,
+  check(s.version===2 && MODELS_READ.includes(s.model) && s.ppq===Q,
     'Open a Counterline v0.2 study. Earlier exports omit the search history.');
   check(['4/4','3/4','2/4','6/8','9/8','12/8','5/4','7/8'].includes(s.meter));
   check([2,4,8].includes(s.bars) && names.includes(s.tonic) && ['major','minor'].includes(s.mode));

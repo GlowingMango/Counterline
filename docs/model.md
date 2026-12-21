@@ -6,6 +6,17 @@ One decision concerns two realized second lines against the same fixed lead. The
 
 Features depend on the rendered notes. They include distance from source, density, coverage, synchronized attacks, vertical separation, interval tension, movement, onset delay, overlap, crossings, direction, net ascent, register, leaps and final-note length. They do not include generator labels. The same realization can arise through different transformations.
 
+### Relational features (model `laplace-duet-2`)
+
+Four features describe the second line *against the lead*. They came from arranging corrections where the absolute features could not tell the takes apart.
+
+- **hang**: the share of the lead's pitch moves that arrive while the second line holds a note that is already at least a beat old. It is high for a pedal or a long held note under a moving tune.
+- **follow**: the mean direction agreement at the lead's pitch moves. The second line's net motion from just before the move to a beat after it scores +1 for similar motion, −1 for contrary and 0 for oblique. The existing *direction* feature is absolute and cannot see this.
+- **late**: the share of second-line attacks that land off the beat and away from a lead attack, while the lead sustains a note at least an eighth old. It describes a change that arrives "between syllables".
+- **fast**: the share of second-line notes shorter than an eighth. It is a playing cost, not a judgement.
+
+These are features, not rules. The posterior decides their sign per study. In the seed corrections, one passage preferred the line that follows the descent, and another preferred a broader descant that follows less and holds more. Features are recomputed from notes when a study opens, so v0.2 studies written under `laplace-duet-1` (15 features) open under the 19-feature model. Their votes are refitted with the added dimensions. The study format version stays 2.
+
 ## Bayesian comparison model
 
 For paired features x and y, let d = x − y. The model uses P(x wins) = sigmoid(wᵀd). We fit the posterior mode under a unit Gaussian prior on w, using each explicit comparison once. The Laplace approximation has precision H = I + Σ p(1 − p) ddᵀ, evaluated at that mode. For a prospective question, the variance of its log odds is dᵀH⁻¹d. Cholesky solves avoid forming the inverse.
